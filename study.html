@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart study timer</title>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: #121212;
+    color: white;
+    transition: 0.3s;
+    margin: 0;
+}
+
+.light {
+    background: #f4f4f4;
+    color: black;
+}
+
+.container {
+    margin-top: 50px;
+    padding: 20px;
+}
+
+@media (max-width: 600px) {
+    #timer { font-size: 35px; }
+    button { width: 90%; margin: 8px 0; }
+    textarea, input { width: 90%; }
+}
+
+#timer {
+    font-size: 50px;
+    margin: 20px;
+}
+
+button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+}
+
+.start { background: green; color: white; }
+.pause { background: orange; }
+.reset { background: red; color: white; }
+.toggle { background: gray; color: white; }
+
+.ai-box {
+    margin-top: 15px;
+    padding: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.history {
+    margin-top: 20px;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>Study Timer</h1>
+
+    <input type="number" id="minutes" value="25" min="1" max="120"> minutes
+
+    <br><br>
+
+    <textarea id="studyPlan" rows="4"
+    placeholder="Enter full study plan (one per line)"></textarea>
+
+    <div id="timer">25:00</div>
+
+    <button class="start" onclick="start()">Start</button>
+    <button class="pause" onclick="pause()">Pause</button>
+    <button class="reset" onclick="reset()">Reset</button>
+    <button class="toggle" onclick="toggleMode()">🌙 Mode</button>
+
+    <div>
+        ✅ Sessions: <span id="sessions">0</span><br>
+        🔥 Streak: <span id="streak">0</span><br>
+        🎯 Score: <span id="score">0</span>
+    </div>
+
+    <div class="ai-box">
+        🤖 AI Suggestion: <span id="aiText">Start your session!</span>
+    </div>
+
+    <div class="history">
+        <h3>📊 Session History</h3>
+        <ul id="historyList"></ul>
+    </div>
+
+    <div class="history">
+        <h3>🧠 Exam Practice Questions</h3>
+        <ul id="questionList"></ul>
+
+        <h3>🔗 Learn More</h3>
+        <a id="resourceLink" href="#" target="_blank">Open Topic Resources</a><br><br>
+
+        <button onclick="searchDoubt()">🔍 Search Doubts</button>
+    </div>
+</div>
+
+<audio id="sound" src="https://www.soundjay.com/buttons/beep-07.mp3"></audio>
+
+<script>
+let time;
+let interval = null;
+let running = false;
+let currentTaskIndex = 0;
+
+let sessions = 0;
+let streak = 0;
+let score = 0;
+let history = [];
+
+function updateDisplay() {
+    let min = Math.floor(time / 60);
+    let sec = time % 60;
+    document.getElementById("timer").innerText =
+        `${min}:${sec < 10 ? "0" + sec : sec}`;
+}
+
+function updateAI() {
+    let planText = document.getElementById("studyPlan").value.trim();
+    let tasks = planText.split("\n").filter(t => t.trim() !== "");
+    let currentTask = tasks[currentTaskIndex] || "Done";
+
+    document.getElementById("aiText").innerText =
+        running ? `Focus on "${currentTask}"` : `Start "${currentTask}"`;
+}
+
+/* 🔥 EXAM TYPE QUESTIONS */
+function generateQuestions(topic) {
+    let questions = [
+        `Define ${topic}. (2 marks)`,
+        `Explain ${topic} in detail. (5 marks)`,
+        `Write short notes on ${topic}.`,
+        `Describe the importance of ${topic}.`,
+        `Apply ${topic} in a real-world scenario.`
+    ];
+
+    let list = document.getElementById("questionList");
+    list.innerHTML = "";
+
+    questions.forEach(q => {
+        let li = document.createElement("li");
+        li.innerHTML = q + `<br><input placeholder="Write your answer">`;
+        list.appendChild(li);
+    });
+
+    document.getElementById("resourceLink").href =
+        `https://www.google.com/search?q=${encodeURIComponent(topic)}`;
+}
+
+/* QUIZ SCORE */
+function calculateScore() {
+    let answers = document.querySelectorAll("#questionList input");
+    let correct = 0;
+
+    answers.forEach(a => {
+        if (a.value.trim() !== "") correct++;
+    });
+
+    score += correct * 2;
+}
+
+function searchDoubt() {
+    let planText = document.getElementById("studyPlan").value.trim();
+    let tasks = planText.split("\n").filter(t => t.trim() !== "");
+    let topic = tasks[currentTaskIndex] || "";
+
+    window.open(`https://www.google.com/search?q=${topic}+doubts`, "_blank");
+}
+
+function start() {
+    if (running) return;
+
+    let minInput = document.getElementById("minutes").value;
+    if (!interval) time = minInput * 60;
+
+    running = true;
+    updateAI();
+
+    interval = setInterval(() => {
+        time--;
+        updateDisplay();
+
+        if (time <= 0) {
+            clearInterval(interval);
+            interval = null;
+            running = false;
+
+            document.getElementById("sound").play();
+
+            let now = new Date().toLocaleTimeString();
+            let tasks = document.getElementById("studyPlan").value.split("\n");
+            let currentTask = tasks[currentTaskIndex] || "Task";
+
+            history.push(currentTask + " ✔ " + now);
+
+            calculateScore();
+            generateQuestions(currentTask);
+
+            sessions++;
+            streak++;
+
+            if (currentTaskIndex < tasks.length - 1) {
+                currentTaskIndex++;
+            }
+
+            updateUI();
+        }
+    }, 1000);
+}
+
+function pause() {
+    clearInterval(interval);
+    interval = null;
+    running = false;
+}
+
+function reset() {
+    clearInterval(interval);
+    interval = null;
+    running = false;
+    currentTaskIndex = 0;
+    streak = 0;
+
+    time = document.getElementById("minutes").value * 60;
+    updateDisplay();
+}
+
+function toggleMode() {
+    document.body.classList.toggle("light");
+}
+
+function updateUI() {
+    document.getElementById("sessions").innerText = sessions;
+    document.getElementById("streak").innerText = streak;
+    document.getElementById("score").innerText = score;
+
+    let list = document.getElementById("historyList");
+    list.innerHTML = "";
+    history.slice(-5).reverse().forEach(item => {
+        let li = document.createElement("li");
+        li.innerText = item;
+        list.appendChild(li);
+    });
+}
+
+// Init
+time = document.getElementById("minutes").value * 60;
+updateDisplay();
+updateAI();
+</script>
+
+</body>
+</html>
